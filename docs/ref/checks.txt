@@ -129,8 +129,7 @@ upgrading Django.
 Caches
 ------
 
-The following checks verify that your :setting:`CACHES` setting is correctly
-configured:
+The following checks verify that your caches are correctly configured:
 
 * **caches.E001**: You must define a ``'default'`` cache in your
   :setting:`CACHES` setting.
@@ -140,6 +139,9 @@ configured:
   :setting:`MEDIA_ROOT`/:setting:`STATIC_ROOT`/:setting:`STATICFILES_DIRS`.
 * **caches.W003**: Your ``<cache>`` cache :setting:`LOCATION <CACHES-LOCATION>`
   is relative. Use an absolute path instead.
+* **caches.W004**: :class:`~django.middleware.cache.UpdateCacheMiddleware` runs
+  before some middleware can add ``Vary`` headers to the response. Place it
+  before the listed middleware in :setting:`MIDDLEWARE`.
 
 Database
 --------

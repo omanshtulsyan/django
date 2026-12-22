@@ -205,6 +205,9 @@ Cache
 * Subclasses of ``BaseDatabaseCache`` now support :ref:`culling
   <database-caching>` on a percentage of writes as an optimization. The
   default is 10%, and may be configured using the ``CULL_PROBABILITY`` option.
+* The new ``caches.W004`` system check warns when
+  :class:`~django.middleware.cache.UpdateCacheMiddleware` follows built-in
+  middleware that adds ``Vary`` headers in :setting:`MIDDLEWARE`.
 
 CSP
 ~~~

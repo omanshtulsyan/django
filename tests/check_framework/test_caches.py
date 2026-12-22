@@ -1,14 +1,71 @@
 import pathlib
 
-from django.core.checks import Warning
+from django.core.checks import Tags, Warning, run_checks
 from django.core.checks.caches import (
     E001,
     check_cache_location_not_exposed,
     check_default_cache_is_configured,
     check_file_based_cache_is_absolute,
+    check_update_cache_middleware_order,
 )
 from django.test import SimpleTestCase
 from django.test.utils import override_settings
+
+
+class CheckUpdateCacheMiddlewareOrderTest(SimpleTestCase):
+    update_cache = "django.middleware.cache.UpdateCacheMiddleware"
+    vary_middleware = (
+        "django.contrib.sessions.middleware.SessionMiddleware",
+        "django.middleware.gzip.GZipMiddleware",
+        "django.middleware.locale.LocaleMiddleware",
+    )
+
+    def test_check_reports_misplaced_middleware(self):
+        for middleware in self.vary_middleware:
+            with (
+                self.subTest(middleware=middleware),
+                self.settings(MIDDLEWARE=[middleware, self.update_cache]),
+            ):
+                self.assertEqual(
+                    check_update_cache_middleware_order(None),
+                    [
+                        Warning(
+                            f"'{self.update_cache}' runs before some middleware "
+                            "can add Vary headers to the response.",
+                            hint=(
+                                f"Place '{self.update_cache}' before "
+                                f"'{middleware}' in MIDDLEWARE."
+                            ),
+                            id="caches.W004",
+                        )
+                    ],
+                )
+
+    def test_check_is_registered_and_only_lists_misplaced_middleware(self):
+        session, gzip, locale = self.vary_middleware
+        with self.settings(MIDDLEWARE=[session, gzip, self.update_cache, locale]):
+            warnings = [
+                check
+                for check in run_checks(tags=[Tags.caches])
+                if check.id == "caches.W004"
+            ]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn(session, warnings[0].hint)
+        self.assertIn(gzip, warnings[0].hint)
+        self.assertNotIn(locale, warnings[0].hint)
+
+    def test_no_warning_in_supported_configurations(self):
+        test_cases = [
+            [self.update_cache, *self.vary_middleware],
+            tuple(self.vary_middleware),
+            ["django.middleware.security.SecurityMiddleware", self.update_cache],
+        ]
+        for middleware in test_cases:
+            with (
+                self.subTest(middleware=middleware),
+                self.settings(MIDDLEWARE=middleware),
+            ):
+                self.assertEqual(check_update_cache_middleware_order(None), [])
 
 
 class CheckCacheSettingsAppDirsTest(SimpleTestCase):

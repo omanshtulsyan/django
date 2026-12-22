@@ -74,3 +74,37 @@ def check_file_based_cache_is_absolute(app_configs, **kwargs):
                 )
             )
     return errors
+
+
+@register(Tags.caches)
+def check_update_cache_middleware_order(app_configs, **kwargs):
+    update_cache = "django.middleware.cache.UpdateCacheMiddleware"
+    if update_cache not in settings.MIDDLEWARE:
+        return []
+
+    vary_middleware = {
+        "django.contrib.sessions.middleware.SessionMiddleware",
+        "django.middleware.gzip.GZipMiddleware",
+        "django.middleware.locale.LocaleMiddleware",
+    }
+    update_index = settings.MIDDLEWARE.index(update_cache)
+    misplaced = [
+        middleware
+        for middleware in settings.MIDDLEWARE[:update_index]
+        if middleware in vary_middleware
+    ]
+    if not misplaced:
+        return []
+
+    return [
+        Warning(
+            f"'{update_cache}' runs before some middleware can add Vary "
+            "headers to the response.",
+            hint=(
+                f"Place '{update_cache}' before "
+                f"{', '.join(repr(middleware) for middleware in misplaced)} "
+                "in MIDDLEWARE."
+            ),
+            id="caches.W004",
+        )
+    ]
